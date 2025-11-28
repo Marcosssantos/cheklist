@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checklist PEMP Interativo</title>
+    <!-- Inclui o Tailwind CSS para estilização moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos personalizados */
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .card { transition: all 0.3s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        input[type="text"], input[type="datetime-local"], textarea { transition: border-color 0.2s; }
+        input[type="text"]:focus, input[type="datetime-local"]:focus, textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); outline: none; }
+        /* Estilos específicos para o resultado */
+        #resultado-final { transition: all 0.5s; }
+        .aprovado { background-color: #d1fae5; color: #065f46; border-left: 8px solid #10b981; }
+        .reprovado { background-color: #fee2e2; color: #991b1b; border-left: 8px solid #ef4444; }
+        .radio-label { cursor: pointer; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-extrabold text-blue-700">Checklist PEMP</h1>
+        <p class="text-gray-600 mt-2">Plataforma Elevatória - Inspeção Diária de Segurança</p>
+    </header>
+
+    <main class="max-w-4xl mx-auto">
+        <form id="checklistForm" onsubmit="event.preventDefault(); calcularResultado();">
+            
+            <!-- SEÇÃO 1: DADOS GERAIS -->
+            <section class="card bg-white p-6 rounded-xl shadow-lg mb-6 border-t-4 border-blue-500">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">1. Dados Gerais da Inspeção</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label class="block">
+                        <span class="text-gray-700 font-medium">Data / Hora de Início:</span>
+                        <input type="datetime-local" id="dataInicio" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </label>
+                    <label class="block">
+                        <span class="text-gray-700 font-medium">Modelo da Plataforma:</span>
+                        <input type="text" id="modelo" placeholder="Tesoura, Articulada, etc." required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </label>
+                    <label class="block">
+                        <span class="text-gray-700 font-medium">Nº de Identificação (Série):</span>
+                        <input type="text" id="serie" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </label>
+                    <label class="block">
+                        <span class="text-gray-700 font-medium">Nome do Operador:</span>
+                        <input type="text" id="operador" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </label>
+                    <label class="block">
+                        <span class="text-gray-700 font-medium">Horímetro Atual:</span>
+                        <input type="text" id="horimetro" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </label>
+                    <div class="flex items-center space-x-4 mt-6">
+                        <span class="text-gray-700 font-medium">Inspeção Antes da Operação?</span>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="antesOperacao" value="Sim" required class="form-radio text-blue-600">
+                            <span class="ml-2">Sim</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="antesOperacao" value="Não" class="form-radio text-blue-600">
+                            <span class="ml-2">Não</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 2 a 5 (Itens da Inspeção) -->
+            <div id="checklistItems">
+                <!-- O conteúdo do checklist será injetado pelo JavaScript aqui -->
+            </div>
+
+            <!-- SEÇÃO 6: RESULTADO E AÇÕES -->
+            <section class="card bg-white p-6 rounded-xl shadow-lg mb-6 border-t-4 border-blue-500">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">6. Resultado da Inspeção</h2>
+
+                <div id="resultado-final" class="p-4 rounded-lg text-center font-bold text-lg mb-4 hidden">
+                    <!-- O resultado será exibido aqui -->
+                </div>
+
+                <div id="relatorio-manutencao-container" class="hidden mt-4">
+                    <span class="text-gray-700 font-medium block mb-2">Relatório de Manutenção (Obrigatório se REPROVADO):</span>
+                    <textarea id="relatorioManutencao" rows="4" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" placeholder="Descreva todas as falhas, danos ou não-conformidades encontradas."></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 mt-6">
+                    Calcular Resultado e Finalizar
+                </button>
+                <button type="button" onclick="imprimirRelatorio()" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200 mt-3">
+                    Imprimir Relatório (Abrir PDF)
+                </button>
+            </section>
+
+        </form>
+    </main>
+
+    <script>
+        // Definição estruturada dos itens do checklist, baseada no arquivo Markdown
+        const CHECKLIST_SECTIONS = [
+            {
+                title: "2. INSPEÇÃO PRÉ-OPERACIONAL (ANTES DE LIGAR)",
+                description: "O operador deve inspecionar os seguintes itens com a máquina desligada e em superfície plana.",
+                items: [
+                    { id: "2.1", label: "Pneus/Rodas", desc: "Sem cortes, rachaduras, bolhas ou pressão inadequada. Porcas das rodas apertadas." },
+                    { id: "2.2", label: "Estrutura", desc: "Sem danos visíveis, amassados, trincas ou corrosão excessiva na estrutura principal." },
+                    { id: "2.3", label: "Vazamentos", desc: "Sem vazamentos de óleo hidráulico, combustível ou fluidos em geral sob a máquina." },
+                    { id: "2.4", label: "Nível de Fluidos", desc: "Nível de óleo hidráulico e combustível/bateria (carga) adequado." },
+                    { id: "2.5", label: "Cabo de Força (Elétrica)", desc: "Para modelos elétricos: cabo de força, plugues e bateria sem danos." },
+                    { id: "2.6", label: "Guarda-corpo da Cesta", desc: "Guarda-corpo e portão/corrente de acesso íntegros e funcionando corretamente." },
+                    { id: "2.7", label: "Adesivos/Decalques", desc: "Todos os decalques de segurança, capacidade e controles legíveis e presentes." },
+                    { id: "2.8", label: "Manuais", desc: "Manual de operação e segurança a bordo da máquina (se aplicável)." }
+                ]
+            },
+            {
+                title: "3. INSPEÇÃO DE CONTROLES E OPERACIONAL",
+                description: "O operador deve testar os seguintes itens com a máquina ligada, antes de iniciar o trabalho em altura.",
+                items: [
+                    { id: "3.1", label: "Controles do Solo", desc: "Testar todos os movimentos (subir, descer, girar) pelo painel de controle do solo." },
+                    { id: "3.2", label: "Controles da Plataforma", desc: "Testar todos os movimentos (subir, descer, deslocamento) pelo painel da plataforma." },
+                    { id: "3.3", label: "Botão de Emergência", desc: "Pressionar o botão de parada de emergência (cesta e solo) e verificar se a máquina desliga imediatamente." },
+                    { id: "3.4", label: "Buzina/Alarme", desc: "Testar a buzina e o alarme de deslocamento." },
+                    { id: "3.5", label: "Sistema de Descida de Emergência", desc: "Testar o sistema manual/auxiliar para descer a plataforma em caso de falha de energia." },
+                    { id: "3.6", label: "Dispositivo Anti-esmagamento", desc: "Testar se os sensores ou barras anti-esmagamento funcionam (se equipado)." },
+                    { id: "3.7", label: "Ângulo de Inclinação", desc: "Testar se o alarme de inclinação/nivelamento dispara quando a máquina está desnivelada." },
+                    { id: "3.8", label: "Cinto/Talabarte", desc: "Verificar o ponto de ancoragem na cesta e se o talabarte do operador está em boas condições." }
+                ]
+            },
+            {
+                title: "4. CONDIÇÕES DO LOCAL DE TRABALHO",
+                description: "Antes de posicionar a plataforma, as seguintes condições devem ser verificadas.",
+                items: [
+                    { id: "4.1", label: "Nivelamento do Solo", desc: "O solo é firme, estável e nivelado (dentro dos limites da máquina)." },
+                    { id: "4.2", label: "Obstáculos Aéreos", desc: "Não há linhas de energia, tubulações ou outros obstáculos na trajetória de elevação." },
+                    { id: "4.3", label: "Carga Máxima", desc: "O peso total na plataforma (pessoas + ferramentas) não excede a capacidade nominal." },
+                    { id: "4.4", label: "Velocidade do Vento", desc: "A velocidade do vento está dentro do limite máximo especificado pelo fabricante." },
+                    { id: "4.5", label: "Tráfego", desc: "A área de trabalho está isolada e sinalizada para proteger terceiros." }
+                ]
+            },
+            {
+                title: "5. PÓS-OPERACIONAL (FIM DO TURNO)",
+                description: "Verificações e ações necessárias após o término do trabalho.",
+                items: [
+                    { id: "5.1", label: "Plataforma em Posição", desc: "Plataforma recolhida, braços na posição de transporte." },
+                    { id: "5.2", label: "Chave de Ignição", desc: "Chave removida (ou interruptor desligado) e controles travados." },
+                    { id: "5.3", label: "Estacionamento", desc: "Máquina estacionada em área segura, freios de estacionamento acionados." },
+                    { id: "5.4", label: "Limpeza", desc: "Máquina limpa e livre de resíduos ou detritos." },
+                    { id: "5.5", label: "Relatório de Falhas", desc: "Todas as falhas, danos ou não-conformidades encontradas durante o turno foram relatadas." }
+                ]
+            }
+        ];
+
+        // Função para gerar o HTML dos itens do checklist dinamicamente
+        function gerarChecklistHTML() {
+            const container = document.getElementById('checklistItems');
+            let html = '';
+
+            CHECKLIST_SECTIONS.forEach(section => {
+                html += `
+                    <section class="card bg-white p-6 rounded-xl shadow-lg mb-6 border-t-4 border-blue-500">
+                        <h2 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">${section.title}</h2>
+                        <p class="text-gray-600 mb-4">${section.description}</p>
+                        ${section.items.map(item => `
+                            <div class="border-b py-4">
+                                <p class="font-semibold text-gray-700">${item.id}. ${item.label}</p>
+                                <p class="text-sm text-gray-500 mb-3">${item.desc}</p>
+                                
+                                <div class="flex flex-col md:flex-row md:items-center justify-between">
+                                    
+                                    <!-- Coluna de Status (OK/Não OK) -->
+                                    <div class="flex items-center space-x-6 mb-3 md:mb-0">
+                                        <span class="text-sm font-medium text-gray-700">Status:</span>
+                                        <label class="inline-flex items-center radio-label">
+                                            <input type="radio" name="status-${item.id}" value="OK" required class="form-radio h-4 w-4 text-green-600">
+                                            <span class="ml-2 text-green-700 font-medium">OK</span>
+                                        </label>
+                                        <label class="inline-flex items-center radio-label">
+                                            <input type="radio" name="status-${item.id}" value="NÃO OK" class="form-radio h-4 w-4 text-red-600">
+                                            <span class="ml-2 text-red-700 font-medium">Não OK</span>
+                                        </label>
+                                    </div>
+                                    
+                                    <!-- Coluna de Observações -->
+                                    <label class="block w-full md:w-1/2">
+                                        <span class="sr-only">Observações para ${item.label}</span>
+                                        <input type="text" id="obs-${item.id}" placeholder="Observações (opcional)" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm">
+                                    </label>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </section>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Função para calcular o resultado da inspeção
+        function calcularResultado() {
+            const form = document.getElementById('checklistForm');
+            const resultadoElement = document.getElementById('resultado-final');
+            const relatorioContainer = document.getElementById('relatorio-manutencao-container');
+            const relatorioInput = document.getElementById('relatorioManutencao');
+
+            let naoOkCount = 0;
+            const todosItens = CHECKLIST_SECTIONS.flatMap(s => s.items);
+
+            // 1. Verificar se todos os campos Status foram marcados (Obrigatório pelo 'required' no input)
+            // 2. Contar quantos "NÃO OK" existem
+            todosItens.forEach(item => {
+                const statusValue = form.querySelector(`input[name="status-${item.id}"]:checked`)?.value;
+                if (statusValue === "NÃO OK") {
+                    naoOkCount++;
+                }
+            });
+
+            const resultado = naoOkCount === 0 ? "APROVADO" : "REPROVADO";
+            
+            // 3. Atualizar a exibição do resultado
+            resultadoElement.classList.remove('hidden', 'aprovado', 'reprovado');
+            
+            if (resultado === "APROVADO") {
+                resultadoElement.classList.add('aprovado');
+                resultadoElement.textContent = "✅ APROVADO: A plataforma está em plenas condições de uso. Total de itens NÃO OK: 0.";
+                relatorioContainer.classList.add('hidden');
+                relatorioInput.removeAttribute('required'); // Não precisa de relatório se OK
+            } else {
+                resultadoElement.classList.add('reprovado');
+                resultadoElement.textContent = `❌ REPROVADO: A plataforma apresenta ${naoOkCount} falha(s) e deve ser isolada para manutenção.`;
+                relatorioContainer.classList.remove('hidden');
+                relatorioInput.setAttribute('required', 'required'); // Relatório obrigatório se REPROVADO
+            }
+
+            // Garante que o usuário veja o resultado (rola para o topo da seção de resultado)
+            resultadoElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Função para imprimir/gerar PDF (simplificada para abrir uma nova janela com o resumo)
+        function imprimirRelatorio() {
+            const form = document.getElementById('checklistForm');
+            let data = {};
+            const formData = new FormData(form);
+            
+            for (let [key, value] of formData.entries()) {
+                data[key] = value;
+            }
+
+            // Re-calcula o resultado para garantir que o relatório esteja correto
+            calcularResultado(); 
+            const resultadoElement = document.getElementById('resultado-final');
+            const resultadoTexto = resultadoElement.textContent;
+            
+            // 1. Coleta dos dados
+            let relatorioHTML = `
+                <div style="font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; border: 1px solid #ccc;">
+                    <h1 style="color: #1e40af; border-bottom: 2px solid #3b82f6; padding-bottom: 10px;">RELATÓRIO DE INSPEÇÃO PEMP</h1>
+                    <p style="margin-bottom: 20px;">Relatório gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+
+                    <!-- DADOS GERAIS -->
+                    <h2 style="font-size: 1.25em; margin-top: 20px; color: #1e40af;">1. DADOS GERAIS</h2>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr><td style="padding: 5px; border: 1px solid #ddd; width: 50%;">Data / Hora Início:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.dataInicio || ''}</td></tr>
+                        <tr><td style="padding: 5px; border: 1px solid #ddd;">Modelo:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.modelo || ''}</td></tr>
+                        <tr><td style="padding: 5px; border: 1px solid #ddd;">Série:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.serie || ''}</td></tr>
+                        <tr><td style="padding: 5px; border: 1px solid #ddd;">Operador:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.operador || ''}</td></tr>
+                        <tr><td style="padding: 5px; border: 1px solid #ddd;">Horímetro:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.horimetro || ''}</td></tr>
+                        <tr><td style="padding: 5px; border: 1px solid #ddd;">Inspeção Antes da Op.?:</td><td style="padding: 5px; border: 1px solid #ddd;">${data.antesOperacao || ''}</td></tr>
+                    </table>
+
+                    <!-- RESULTADO GERAL -->
+                    <div style="margin-top: 25px; padding: 15px; border: 2px solid #000; background-color: ${resultadoElement.classList.contains('aprovado') ? '#ccffcc' : '#ffcccc'};">
+                        <h3 style="margin: 0; font-size: 1.5em; text-align: center;">${resultadoTexto}</h3>
+                    </div>
+
+                    <!-- ITENS DETALHADOS -->
+                    <h2 style="font-size: 1.25em; margin-top: 25px; color: #1e40af;">Inspeção Detalhada</h2>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                        <thead>
+                            <tr style="background-color: #e0f2f7;">
+                                <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Item</th>
+                                <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">Status</th>
+                                <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Observações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${CHECKLIST_SECTIONS.map(section => `
+                                <tr>
+                                    <td colspan="3" style="padding: 10px 5px; background-color: #f3f4f6; font-weight: bold;">${section.title}</td>
+                                </tr>
+                                ${section.items.map(item => {
+                                    const status = data[`status-${item.id}`] || '-';
+                                    const obs = data[`obs-${item.id}`] || '';
+                                    return `
+                                        <tr>
+                                            <td style="padding: 8px; border: 1px solid #ddd;">${item.id}. ${item.label}</td>
+                                            <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: ${status === 'NÃO OK' ? 'red' : 'green'}; font-weight: bold;">${status}</td>
+                                            <td style="padding: 8px; border: 1px solid #ddd; font-style: italic;">${obs}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    
+                    <!-- RELATÓRIO DE MANUTENÇÃO -->
+                    ${data.relatorioManutencao ? `
+                        <h2 style="font-size: 1.25em; margin-top: 25px; color: #1e40af;">Relatório de Manutenção</h2>
+                        <p style="padding: 10px; border: 1px solid #ccc; white-space: pre-wrap;">${data.relatorioManutencao}</p>
+                    ` : ''}
+
+                    <div style="margin-top: 30px; border-top: 1px dashed #ccc; padding-top: 20px;">
+                        <p>_____________________________________</p>
+                        <p>Assinatura do Operador</p>
+                    </div>
+                </div>
+            `;
+
+            // 2. Abrir nova janela para impressão
+            const printWindow = window.open('', '', 'height=600,width=800');
+            printWindow.document.write('<html><head><title>Relatório de Inspeção</title>');
+            printWindow.document.write('</head><body>');
+            printWindow.document.write(relatorioHTML);
+            printWindow.document.write('</body></html>');
+            printWindow.document.close();
+            
+            // 3. Iniciar impressão após o carregamento do conteúdo
+            printWindow.onload = () => {
+                printWindow.focus(); // Coloca o foco na nova janela
+                printWindow.print();
+            };
+        }
+
+        // Inicializa a renderização do checklist quando a página carrega
+        window.onload = gerarChecklistHTML;
+    </script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# cheklist
+chekliste de plataformas
